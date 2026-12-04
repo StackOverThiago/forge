@@ -1,6 +1,7 @@
 // js/views/dashboard.js
 import { db } from '../db.js';
 import { getExerciseAnalytics } from '../progression.js';
+import { getJourneyProgress } from '../journey.js';
 
 export const SURFACES = {
   dark: {
@@ -104,6 +105,7 @@ export async function renderDashboard(container, { onStartWorkout }) {
   const todayKey = new Date().toLocaleDateString('en-CA');
   const todayNutrition = await db.nutritionLogs.where('date').equals(todayKey).toArray();
   const todayProtein = todayNutrition.reduce((sum, item) => sum + item.protein, 0);
+  const journey = await getJourneyProgress();
 
   const sevenDaysAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
   const thisWeekCount = completedSessions.filter(
@@ -140,6 +142,35 @@ export async function renderDashboard(container, { onStartWorkout }) {
         <div class="card-title">Today Protein</div>
         <div class="stat-value">${todayProtein}/${profile.proteinMin}g</div>
       </div>
+    </div>
+
+    <div class="card" style="border-color: var(--accent-border); background: linear-gradient(145deg, var(--surface) 0%, var(--accent-dim) 100%);">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <div class="card-title" style="margin:0; color:var(--accent);">Transformation Logbook</div>
+        <span class="badge">Week ${journey.elapsedWeeks} • ${journey.totalDays} Active ${journey.totalDays === 1 ? 'Day' : 'Days'}</span>
+      </div>
+
+      <div style="font-size:1.05rem; font-weight:700; margin-top:8px;">
+        ${journey.currentCheckpoint.title}
+      </div>
+      <p class="subtext" style="margin-top:4px; font-size:0.84rem;">
+        ${journey.currentCheckpoint.message}
+      </p>
+
+      ${
+        journey.nextCheckpoint
+          ? `
+        <div style="margin-top:12px; padding-top:10px; border-top:1px solid var(--border);">
+          <div style="display:flex; justify-content:space-between; font-size:0.75rem; color:var(--text-muted); margin-bottom:5px;">
+            <span>Next: <strong>${journey.nextCheckpoint.title}</strong></span>
+            <span>${journey.totalDays} / ${journey.nextCheckpoint.minDays} days</span>
+          </div>
+          <div style="height:6px; background:var(--bg); border-radius:999px; overflow:hidden;">
+            <div style="height:100%; width:${journey.progressToNext}%; background:var(--accent); border-radius:999px;"></div>
+          </div>
+        </div>`
+          : ''
+      }
     </div>
 
     <div class="card">
