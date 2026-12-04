@@ -1,0 +1,9 @@
+{
+  "name": "FORGE — Body Transformation",
+  "short_name": "FORGE",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0b0f0c",
+  "theme_color": "#0b0f0c",
+  "orientation": "portrait"
+}

@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="FORGE" />
+  <meta name="theme-color" content="#0b0f0c" />
+  <link rel="manifest" href="manifest.json" />
+  <title>FORGE</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <script src="https://unpkg.com/dexie@4/dist/dexie.js"></script>
+</head>
+<body>
+  <header class="app-header">
+    <h1>FORGE</h1>
+    <span id="rotation-badge" class="badge">Upper A</span>
+  </header>
+
+  <main id="app-content" class="app-content"></main>
+
+  <nav class="bottom-nav">
+    <button class="nav-btn active" data-tab="dashboard">Dashboard</button>
+    <button class="nav-btn" data-tab="workout">Workout</button>
+    <button class="nav-btn" data-tab="nutrition">Nutrition</button>
+    <button class="nav-btn" data-tab="progress">Progress</button>
+  </nav>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
