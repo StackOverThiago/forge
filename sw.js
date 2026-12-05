@@ -1,13 +1,14 @@
 // sw.js
-const CACHE_NAME = 'forge-v1';
+const CACHE_NAME = 'forge-v2';
 const ASSETS = [
   '/',
   '/index.html',
   '/manifest.json',
-  '/css/style.css',
+  '/css/styles.css',
   '/js/app.js',
   '/js/db.js',
   '/js/progression.js',
+  '/js/journey.js',
   '/js/views/dashboard.js',
   '/js/views/workout.js',
   '/js/views/nutrition.js',
@@ -32,6 +33,7 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
+  if (event.request.url.includes('/api/')) return;
   event.respondWith(
     caches.match(event.request).then((cached) => cached || fetch(event.request))
   );
