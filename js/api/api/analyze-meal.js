@@ -6,7 +6,7 @@ export default async function handler(req, res) {
 
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
-    return res.status(500).json({ error: 'Missing GEMINI_API_KEY in Vercel environment variables' });
+    return res.status(500).json({ error: 'Missing GEMINI_API_KEY in Vercel' });
   }
 
   try {
@@ -14,25 +14,22 @@ export default async function handler(req, res) {
 
     const parts = [
       {
-        text: `You are an expert sports nutritionist estimating meal macros for a 21-year-old male body recomposition tracker.
-Analyze the provided meal photo and/or text description${description ? `: "${description}"` : ''}.
-Account for realistic portion sizes, cooking oils/sauces (like hollandaise, butter, or stew fats), and Mozambican/Portuguese or South African dishes when relevant.
-Return ONLY valid JSON matching this exact schema:
+        text: `Estimate calories and protein in grams for this meal${description ? `: "${description}"` : ''}.
+Return ONLY valid JSON:
 {
-  "mealName": "Concise descriptive meal name",
-  "calories": 550,
-  "protein": 32,
-  "breakdown": "Brief 1-sentence breakdown of items & portion assumptions"
+  "mealName": "Meal name",
+  "calories": 500,
+  "protein": 30,
+  "breakdown": "1-sentence breakdown"
 }`
       }
     ];
 
     if (imageBase64) {
-      const base64Data = imageBase64.split(',')[1];
       parts.push({
         inline_data: {
           mime_type: 'image/jpeg',
-          data: base64Data
+          data: imageBase64.split(',')[1]
         }
       });
     }
@@ -58,8 +55,7 @@ Return ONLY valid JSON matching this exact schema:
       throw new Error(data.error?.message || 'No response from Gemini');
     }
 
-    const parsed = JSON.parse(rawText);
-    return res.status(200).json(parsed);
+    return res.status(200).json(JSON.parse(rawText));
   } catch (err) {
     return res.status(500).json({ error: err.message });
   }
