@@ -28,7 +28,6 @@ Return ONLY valid JSON matching this exact schema:
     ];
 
     if (imageBase64) {
-      // Strip data:image/jpeg;base64, prefix
       const base64Data = imageBase64.split(',')[1];
       parts.push({
         inline_data: {
@@ -39,7 +38,7 @@ Return ONLY valid JSON matching this exact schema:
     }
 
     const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`,
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${apiKey}`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
