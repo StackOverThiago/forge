@@ -9,6 +9,27 @@ function getTodayKey() {
   return `${y}-${m}-${d}`;
 }
 
+function compressMealPhoto(file, maxWidth = 768, quality = 0.75) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const img = new Image();
+      img.onload = () => {
+        const scale = Math.min(1, maxWidth / img.width);
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL('image/jpeg', quality));
+      };
+      img.onerror = reject;
+      img.src = e.target.result;
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
 export async function renderNutrition(container) {
   const today = getTodayKey();
   const profile = await db.profile.get('default');
@@ -93,10 +114,26 @@ export async function renderNutrition(container) {
       </div>
     </div>
 
-    <div class="card">
-      <div class="card-title">Log Custom Food or Save New Meal</div>
-      <div style="display:flex; flex-direction:column; gap:8px; margin-top:8px;">
-        <input id="custom-food-name" type="text" class="notes-input" style="margin:0;" placeholder="Food or meal name (e.g., Chicken Prego Roll)" />
+    <div class="card" style="border-color: var(--accent-border);">
+      <div class="card-title" style="color:var(--accent);">AI Meal & Photo Estimator</div>
+      <p class="subtext" style="font-size:0.78rem; margin-bottom:10px;">
+        Snap your plate or describe what you ate—FORGE estimates calories & protein automatically.
+      </p>
+
+      <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px; margin-bottom:8px;">
+        <label class="btn-secondary" style="display:flex; align-items:center; justify-content:center; gap:6px; cursor:pointer; padding:10px;">
+          📷 Scan Plate
+          <input id="ai-meal-photo" type="file" accept="image/*" capture="environment" style="display:none;" />
+        </label>
+        <button id="ai-estimate-text-btn" type="button" class="btn-secondary" style="padding:10px;">
+          ✨ Estimate Text
+        </button>
+      </div>
+
+      <div id="ai-status-box" style="display:none; background:var(--bg); border:1px solid var(--border); border-radius:10px; padding:10px; margin-bottom:10px; font-size:0.8rem;"></div>
+
+      <div style="display:flex; flex-direction:column; gap:8px;">
+        <input id="custom-food-name" type="text" class="notes-input" style="margin:0;" placeholder="Describe meal (e.g., 1 bowl feijoada with rice)" />
         <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px;">
           <input id="custom-food-cal" type="number" inputmode="numeric" class="num-input" placeholder="Calories (kcal)" />
           <input id="custom-food-pro" type="number" inputmode="numeric" class="num-input" placeholder="Protein (g)" />
@@ -152,6 +189,86 @@ export async function renderNutrition(container) {
       await db.nutritionLogs.delete(btn.dataset.logId);
       renderNutrition(container);
     });
+  });
+
+  async function analyzeMealWithAI(imageBase64 = null) {
+    const statusBox = document.getElementById('ai-status-box');
+    const nameInput = document.getElementById('custom-food-name');
+    const calInput = document.getElementById('custom-food-cal');
+    const proInput = document.getElementById('custom-food-pro');
+    const description = nameInput.value.trim();
+
+    if (!imageBase64 && !description) {
+      statusBox.style.display = 'block';
+      statusBox.textContent = 'Type a meal description first or snap a photo.';
+      statusBox.style.color = 'var(--danger)';
+      return;
+    }
+
+    statusBox.style.display = 'block';
+    statusBox.textContent = 'Analyzing meal nutrients...';
+    statusBox.style.color = 'var(--accent)';
+
+    try {
+      const res = await fetch('/api/analyze-meal', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ description, imageBase64 })
+      });
+
+      let result;
+      try {
+        result = await res.json();
+      } catch {
+        throw new Error('Server returned an invalid response');
+      }
+      if (!res.ok) throw new Error(result.error || 'Estimation failed');
+
+      nameInput.value = String(result.mealName || description);
+      calInput.value = Math.max(0, Number(result.calories) || 0);
+      proInput.value = Math.max(0, Number(result.protein) || 0);
+
+      statusBox.style.color = '';
+      statusBox.innerHTML = `
+        <div style="color:var(--text); font-weight:600; margin-bottom:4px;">AI Breakdown:</div>
+        <div class="subtext ai-breakdown" style="font-size:0.78rem;"></div>
+        <div style="display:flex; gap:6px; margin-top:8px;">
+          <button type="button" class="btn-secondary portion-adj-btn" data-mult="0.8" style="font-size:0.72rem; padding:4px 8px;">Smaller (-20%)</button>
+          <button type="button" class="btn-secondary portion-adj-btn" data-mult="1.2" style="font-size:0.72rem; padding:4px 8px;">Larger (+20%)</button>
+        </div>
+      `;
+      statusBox.querySelector('.ai-breakdown').textContent = result.breakdown || '';
+
+      statusBox.querySelectorAll('.portion-adj-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const multiplier = Number(btn.dataset.mult);
+          calInput.value = Math.round(Number(calInput.value) * multiplier);
+          proInput.value = Math.round(Number(proInput.value) * multiplier);
+        });
+      });
+    } catch (err) {
+      statusBox.textContent = `Could not estimate (${err.message}). You can still enter values manually.`;
+      statusBox.style.color = 'var(--danger)';
+    }
+  }
+
+  document.getElementById('ai-estimate-text-btn').addEventListener('click', () => {
+    analyzeMealWithAI(null);
+  });
+
+  document.getElementById('ai-meal-photo').addEventListener('change', async (event) => {
+    const file = event.target.files[0];
+    if (!file) return;
+
+    const statusBox = document.getElementById('ai-status-box');
+    try {
+      const base64 = await compressMealPhoto(file);
+      await analyzeMealWithAI(base64);
+    } catch {
+      statusBox.style.display = 'block';
+      statusBox.textContent = 'Could not read that photo. You can still describe the meal.';
+      statusBox.style.color = 'var(--danger)';
+    }
   });
 
   // Custom log handler
